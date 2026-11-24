@@ -20,7 +20,7 @@ import {
 import ChatView from "./ChatView";
 import CodeView from "./CodeView";
 import { NewChat, SidebarToggle } from "./icons";
-import type { CodeItem } from "./pi";
+import { codeStop, type CodeItem } from "./pi";
 import SettingsDialog from "./Settings";
 import Sidebar, { type Mode } from "./Sidebar";
 
@@ -119,8 +119,12 @@ export default function App() {
   }
 
   async function remove(id: string) {
+    // Primero se cierra la tarea: si Pi siguiera activo, volvería a crear su sesión.
+    if (id === current.id) {
+      await codeStop();
+      startNew();
+    }
     await deleteConversation(id);
-    if (id === current.id) startNew();
     refreshList();
   }
 
@@ -130,14 +134,14 @@ export default function App() {
       <div className="window-controls">
         <button
           className="icon-button"
-          title={sidebarOpen ? "Hide sidebar (Cmd+B)" : "Show sidebar (Cmd+B)"}
-          aria-label="Toggle sidebar"
+          title={sidebarOpen ? "Ocultar barra lateral (Ctrl+B)" : "Mostrar barra lateral (Ctrl+B)"}
+          aria-label="Mostrar u ocultar la barra lateral"
           onClick={() => setSidebarOpen(!sidebarOpen)}
         >
           <SidebarToggle />
         </button>
         {!sidebarOpen && (
-          <button className="icon-button" title="New (Cmd+N)" aria-label="New" onClick={() => startNew()}>
+          <button className="icon-button" title="Nuevo (Ctrl+N)" aria-label="Nuevo" onClick={() => startNew()}>
             <NewChat />
           </button>
         )}
@@ -180,7 +184,8 @@ export default function App() {
             models={models}
             model={current.model}
             folder={current.folder}
-            piPath={settings?.piPath ?? ""}
+            sessionId={current.id}
+            settingsKey={JSON.stringify(settings)}
             items={current.items}
             onModel={changeModel}
             onFolder={(folder) => setCurrent((c) => ({ ...c, folder }))}
@@ -195,9 +200,11 @@ export default function App() {
           models={models}
           onClose={() => setShowSettings(false)}
           onSave={(next) => {
-            saveSettings(next).catch(console.error);
-            setSettings(next);
-            setShowSettings(false);
+            // Rust lee los ajustes del disco al iniciar Pi, así que primero se guardan.
+            return saveSettings(next).then(() => {
+              setSettings(next);
+              setShowSettings(false);
+            });
           }}
         />
       )}

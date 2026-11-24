@@ -24,7 +24,7 @@ function CodeBlock(props: ComponentProps<"pre">) {
       <div className="code-header">
         <span>{language}</span>
         <button className="copy" onClick={copy}>
-          {copied ? "Copied" : "Copy"}
+          {copied ? "Copiado" : "Copiar"}
         </button>
       </div>
       <pre ref={pre}>{child}</pre>

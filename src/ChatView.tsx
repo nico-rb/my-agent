@@ -26,9 +26,9 @@ type Props = {
 };
 
 const EXAMPLES = [
-  "Explain how a hash map works, with a short Python example",
-  "Write a polite email asking a client to pay a late invoice",
-  "What is the difference between a process and a thread?",
+  "Explica cómo funciona un hash map, con un ejemplo corto en Python",
+  "Escribe un correo educado pidiendo a un cliente que pague una factura atrasada",
+  "¿Qué diferencia hay entre un proceso y un hilo?",
 ];
 
 export default function ChatView(props: Props) {
@@ -123,8 +123,8 @@ export default function ChatView(props: Props) {
       <div className="messages">
         {messages.length === 0 ? (
           <div className="empty">
-            <h1>How can I help you?</h1>
-            <p>Answers come from {model || "a local model"}, running on this computer.</p>
+            <h1>¿En qué puedo ayudarte?</h1>
+            <p>Responde {model || "un modelo local"}, que se ejecuta en este ordenador.</p>
             <div className="examples">
               {EXAMPLES.map((example) => (
                 <button key={example} onClick={() => setText(example)}>
@@ -150,11 +150,11 @@ export default function ChatView(props: Props) {
                     <div className="answer-footer">
                       <Stats message={m} />
                       <div className="actions">
-                        <IconButton title="Copy answer" onClick={() => navigator.clipboard.writeText(m.content)}>
+                        <IconButton title="Copiar respuesta" onClick={() => navigator.clipboard.writeText(m.content)}>
                           <Copy />
                         </IconButton>
                         {i === messages.length - 1 && !busy && (
-                          <IconButton title="Try again" onClick={retry}>
+                          <IconButton title="Reintentar" onClick={retry}>
                             <Retry />
                           </IconButton>
                         )}
@@ -173,7 +173,7 @@ export default function ChatView(props: Props) {
         setText={setText}
         busy={busy}
         disabled={!model}
-        placeholder="Message Chat"
+        placeholder="Escribe un mensaje"
         onSend={(value) => send(value)}
         onStop={stop}
         controls={
@@ -201,7 +201,7 @@ function ThinkingBlock({ message }: { message: ChatMessage }) {
   }, [running]);
 
   const seconds = running ? (now - (message.thinkingStartedAt ?? now)) / 1000 : (message.thinkingSeconds ?? 0);
-  const label = running ? `Thinking ${Math.max(0, Math.round(seconds))}s` : `Thought for ${Math.max(1, Math.round(seconds))}s`;
+  const label = running ? `Razonando ${Math.max(0, Math.round(seconds))} s` : `Ha razonado ${Math.max(1, Math.round(seconds))} s`;
 
   return (
     <details className="thinking">
@@ -216,7 +216,7 @@ function ThinkingBlock({ message }: { message: ChatMessage }) {
 
 /** The speed of one answer. Separate elements, so no separator characters are needed. */
 function Stats({ message }: { message: ChatMessage }) {
-  if (message.status === "stopped") return <div className="stats">Stopped</div>;
+  if (message.status === "stopped") return <div className="stats">Detenido</div>;
   const stats = message.stats;
   if (!stats) return <div className="stats" />;
   const firstToken = stats.loadSeconds + stats.promptSeconds;
@@ -224,7 +224,7 @@ function Stats({ message }: { message: ChatMessage }) {
     <div className="stats">
       <span className="stat strong">{stats.tokensPerSecond.toFixed(1)} tok/s</span>
       <span className="stat">{stats.tokens} tokens</span>
-      <span className="stat">{firstToken.toFixed(1)}s to first token</span>
+      <span className="stat">{firstToken.toFixed(1)} s hasta el primer token</span>
       <span className="stat">{message.model}</span>
     </div>
   );

@@ -18,9 +18,9 @@ type Props = {
 /** Today, Yesterday, or Earlier, so a long list stays easy to scan. */
 function group(updatedAt: number) {
   const startOfToday = new Date().setHours(0, 0, 0, 0);
-  if (updatedAt >= startOfToday) return "Today";
-  if (updatedAt >= startOfToday - 86_400_000) return "Yesterday";
-  return "Earlier";
+  if (updatedAt >= startOfToday) return "Hoy";
+  if (updatedAt >= startOfToday - 86_400_000) return "Ayer";
+  return "Anteriores";
 }
 
 export default function Sidebar(props: Props) {
@@ -30,7 +30,7 @@ export default function Sidebar(props: Props) {
   const visible = conversations.filter(
     (c) => c.mode === mode && c.title.toLowerCase().includes(query.trim().toLowerCase()),
   );
-  const groups = ["Today", "Yesterday", "Earlier"]
+  const groups = ["Hoy", "Ayer", "Anteriores"]
     .map((name) => ({ name, items: visible.filter((c) => group(c.updatedAt) === name) }))
     .filter((g) => g.items.length > 0);
 
@@ -44,13 +44,13 @@ export default function Sidebar(props: Props) {
           </button>
         ))}
       </div>
-      <button className="new-chat" onClick={props.onNew} title="New (Cmd+N)">
+      <button className="new-chat" onClick={props.onNew} title="Nuevo (Ctrl+N)">
         <Plus />
-        {mode === "chat" ? "New chat" : "New task"}
+        {mode === "chat" ? "Nuevo chat" : "Nueva tarea"}
       </button>
       <label className="search">
         <Search />
-        <input value={query} placeholder="Search" onChange={(e) => setQuery(e.target.value)} />
+        <input value={query} placeholder="Buscar" onChange={(e) => setQuery(e.target.value)} />
       </label>
       <nav className="conversations">
         {groups.map((g) => (
@@ -59,20 +59,20 @@ export default function Sidebar(props: Props) {
             {g.items.map((c) => (
               <div key={c.id} className={`conversation ${c.id === currentId ? "active" : ""}`}>
                 <button className="open" title={c.title} onClick={() => props.onOpen(c.id)}>
-                  {c.title || "Untitled"}
+                  {c.title || "Sin título"}
                 </button>
-                <button className="delete" title="Delete" aria-label="Delete" onClick={() => props.onDelete(c.id)}>
+                <button className="delete" title="Eliminar" aria-label="Eliminar" onClick={() => props.onDelete(c.id)}>
                   <Trash />
                 </button>
               </div>
             ))}
           </section>
         ))}
-        {visible.length === 0 && <p className="sidebar-empty">{query ? "No matches" : "Nothing here yet"}</p>}
+        {visible.length === 0 && <p className="sidebar-empty">{query ? "Sin resultados" : "Aún no hay nada"}</p>}
       </nav>
       <button className="sidebar-footer" onClick={props.onSettings}>
         <Gear />
-        Settings
+        Ajustes
       </button>
     </aside>
   );

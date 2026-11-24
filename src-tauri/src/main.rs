@@ -30,6 +30,7 @@ fn main() {
             pi::code_prompt,
             pi::code_abort,
             pi::code_stop,
+            pi::open_agent_folder,
         ])
         // Never leave a Pi process behind: kill it when the window closes and when the app exits.
         .on_window_event(|window, event| {

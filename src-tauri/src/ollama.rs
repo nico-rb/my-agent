@@ -267,7 +267,7 @@ fn context_size(messages: &[Message], model_max: u64) -> u64 {
 fn get(path: &str) -> Result<Value, String> {
     ureq::get(format!("{OLLAMA_URL}{path}"))
         .call()
-        .map_err(|_| "Ollama is not running. Start it and try again.".to_string())?
+        .map_err(|_| "Ollama no está en marcha. Inícialo y vuelve a intentarlo.".to_string())?
         .body_mut()
         .read_json()
         .map_err(|e| e.to_string())
@@ -280,7 +280,7 @@ fn post(path: &str, body: &Value) -> Result<ureq::http::Response<ureq::Body>, St
         .http_status_as_error(false)
         .build()
         .send_json(body)
-        .map_err(|_| "Ollama is not running. Start it and try again.".to_string())?;
+        .map_err(|_| "Ollama no está en marcha. Inícialo y vuelve a intentarlo.".to_string())?;
     if response.status().is_success() {
         return Ok(response);
     }

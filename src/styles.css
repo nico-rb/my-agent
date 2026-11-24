@@ -846,6 +846,13 @@ button {
   padding: 6px 8px;
 }
 
+.check {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  font-size: 13px;
+}
+
 .dialog-actions {
   display: flex;
   justify-content: flex-end;

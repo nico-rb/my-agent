@@ -131,6 +131,14 @@ export type Settings = {
   temperature: number | null;
   codeModel: string;
   piPath: string;
+  codeSystemPrompt: string;
+  codeReplacePrompt: boolean;
+  codeTools: string;
+  codeThinking: string;
+  codeContext: number;
+  codeTrustProject: boolean;
+  codeSharedSkills: boolean;
+  codeContextFiles: boolean;
 };
 
 export function loadSettings() {

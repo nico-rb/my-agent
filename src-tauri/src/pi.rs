@@ -1,7 +1,7 @@
 //! Code mode: run the Pi coding agent as a child process and talk to it in JSON lines.
 //! Pi docs: https://github.com/earendil-works/pi/blob/main/packages/coding-agent/docs/rpc.md
 
-use crate::store;
+use crate::{ollama, store};
 use serde_json::{Value, json};
 use std::io::{BufRead, BufReader, Write};
 use std::path::{Path, PathBuf};
@@ -10,9 +10,10 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tauri::{AppHandle, State};
+use tauri_plugin_opener::OpenerExt;
 
 const INSTALL_HINT: &str =
-    "Pi is not installed. Run: npm install -g @earendil-works/pi-coding-agent@1.5.0";
+    "Pi no está instalado. Ejecuta: npm install -g @earendil-works/pi-coding-agent@1.5.0";
 
 struct PiProcess {
     child: Child,
@@ -29,31 +30,68 @@ pub fn code_start(
     app: AppHandle,
     folder: String,
     model: String,
-    pi_path: String,
+    session_id: String,
     on_event: Channel<Value>,
     state: State<'_, PiState>,
 ) -> Result<(), String> {
     shutdown(&state);
     if !Path::new(&folder).is_dir() {
-        return Err(format!("Folder not found: {folder}"));
+        return Err(format!("No se encuentra la carpeta: {folder}"));
     }
+    if !store::valid_id(&session_id) {
+        return Err("Identificador de sesión no válido".to_string());
+    }
+    let settings = store::load_settings(app.clone())?;
+    let reasoning = ollama::model_options(model.clone())?.thinking.is_some();
 
     // Pi reads its settings from this folder, never from the user's own ~/.pi/agent.
     let config_dir = store::data_dir(&app)?.join("pi");
-    write_models_json(&config_dir, &model)?;
+    write_models_json(&config_dir, &model, reasoning, settings.code_context)?;
 
     let path = search_path();
-    let mut command = pi_command(&pi_path, &path)?;
+    let mut command = pi_command(&settings.pi_path, &path)?;
     command
-        .args(["--mode", "rpc", "--no-session", "--offline"])
+        .args(["--mode", "rpc", "--offline"])
+        .args(["--session-id", &session_id])
+        .arg("--session-dir")
+        .arg(config_dir.join("sessions"))
         .args(["--provider", "ollama", "--model", &model])
-        .args(["--thinking", "low", "--tools", "read,write,edit,bash"])
+        .args(["--thinking", &settings.code_thinking])
         .current_dir(&folder)
         .env("PI_CODING_AGENT_DIR", &config_dir)
         .env("PATH", &path)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // Sin `--tools`, Pi activa sus tools por defecto y todas las de las extensiones.
+    if !settings.code_tools.trim().is_empty() {
+        command.args(["--tools", settings.code_tools.trim()]);
+    }
+    // Se pasa como fichero: un texto largo no cabría en la línea de comandos de Windows.
+    if !settings.code_system_prompt.trim().is_empty() {
+        let file = config_dir.join("app-system-prompt.md");
+        store::write_atomic(&file, &settings.code_system_prompt)?;
+        let flag = if settings.code_replace_prompt {
+            "--system-prompt"
+        } else {
+            "--append-system-prompt"
+        };
+        command.arg(flag).arg(file);
+    }
+    if !settings.code_shared_skills {
+        // Sin las skills compartidas, solo quedan las de la carpeta del agente.
+        let skills = config_dir.join("skills");
+        std::fs::create_dir_all(&skills).map_err(|e| e.to_string())?;
+        command.arg("--no-skills").arg("--skill").arg(skills);
+    }
+    if !settings.code_context_files {
+        command.arg("--no-context-files");
+    }
+    command.arg(if settings.code_trust_project {
+        "--approve"
+    } else {
+        "--no-approve"
+    });
     #[cfg(windows)]
     {
         use std::os::windows::process::CommandExt;
@@ -61,7 +99,7 @@ pub fn code_start(
     }
     let mut child = command
         .spawn()
-        .map_err(|e| format!("Could not start pi: {e}"))?;
+        .map_err(|e| format!("No se pudo iniciar Pi: {e}"))?;
     let stdin = child.stdin.take().ok_or("no stdin")?;
     let stdout = child.stdout.take().ok_or("no stdout")?;
     let stderr = child.stderr.take().ok_or("no stderr")?;
@@ -99,6 +137,18 @@ pub fn code_start(
     Ok(())
 }
 
+/// Abre la carpeta del agente: extensiones (tools propias), skills, plantillas, MCP y SYSTEM.md.
+#[tauri::command(async)]
+pub fn open_agent_folder(app: AppHandle) -> Result<(), String> {
+    let dir = store::data_dir(&app)?.join("pi");
+    for name in ["extensions", "skills", "prompts"] {
+        std::fs::create_dir_all(dir.join(name)).map_err(|e| e.to_string())?;
+    }
+    app.opener()
+        .open_path(dir.to_string_lossy(), None::<&str>)
+        .map_err(|e| e.to_string())
+}
+
 /// Send an instruction to Pi.
 #[tauri::command]
 pub fn code_prompt(message: String, state: State<'_, PiState>) -> Result<(), String> {
@@ -119,8 +169,8 @@ pub fn code_stop(state: State<'_, PiState>) {
 
 fn send(state: &PiState, command: Value) -> Result<(), String> {
     let mut guard = state.0.lock().unwrap();
-    let pi = guard.as_mut().ok_or("Pi is not running")?;
-    writeln!(pi.stdin, "{command}").map_err(|e| format!("Pi stopped: {e}"))?;
+    let pi = guard.as_mut().ok_or("Pi no está en marcha")?;
+    writeln!(pi.stdin, "{command}").map_err(|e| format!("Pi se ha detenido: {e}"))?;
     pi.stdin.flush().map_err(|e| e.to_string())
 }
 
@@ -145,7 +195,7 @@ pub fn shutdown(state: &PiState) {
 /// Pi talks to Ollama's OpenAI-compatible endpoint.
 /// `supportsDeveloperRole: false` is required: without it Pi sends its system prompt with the
 /// "developer" role, Ollama drops it, and the model never sees Pi's instructions.
-fn write_models_json(dir: &Path, model: &str) -> Result<(), String> {
+fn write_models_json(dir: &Path, model: &str, reasoning: bool, context: u64) -> Result<(), String> {
     std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     let config = json!({
         "providers": {
@@ -156,9 +206,10 @@ fn write_models_json(dir: &Path, model: &str) -> Result<(), String> {
                 "compat": { "supportsDeveloperRole": false },
                 "models": [{
                     "id": model,
-                    "contextWindow": 32768,
-                    "maxTokens": 8192,
-                    "reasoning": true
+                    "contextWindow": context,
+                    "maxTokens": (context / 4).min(8192),
+                    "reasoning": reasoning,
+                    "thinkingLevelMap": { "off": "none" }
                 }]
             }
         }

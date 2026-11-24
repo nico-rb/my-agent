@@ -23,7 +23,9 @@ type Props = {
   models: ModelInfo[];
   model: string;
   folder: string | null;
-  piPath: string;
+  sessionId: string;
+  /** Cambia cuando cambian los ajustes: Pi se reinicia en la siguiente instrucción. */
+  settingsKey: string;
   items: CodeItem[];
   onModel: (model: string) => void;
   onFolder: (folder: string) => void;
@@ -32,20 +34,20 @@ type Props = {
 };
 
 const EXAMPLES = [
-  "Find the bug, fix it, and run the code to prove it works",
-  "Explain what this project does and how it is structured",
-  "Add a short README that explains how to run this project",
+  "Encuentra el error, arréglalo y ejecuta el código para demostrar que funciona",
+  "Explica qué hace este proyecto y cómo está estructurado",
+  "Añade un README breve que explique cómo ejecutar este proyecto",
 ];
 
-const VERBS: Record<string, string> = { read: "Read", write: "Wrote", edit: "Edited", bash: "Ran" };
+const VERBS: Record<string, string> = { read: "Leído", write: "Escrito", edit: "Editado", bash: "Ejecutado", powershell: "Ejecutado" };
 
 export default function CodeView(props: Props) {
-  const { models, model, folder, piPath, items, setItems, onBusy } = props;
+  const { models, model, folder, sessionId, settingsKey, items, setItems, onBusy } = props;
   const [busy, setBusyState] = useState(false);
   const [text, setText] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
   // Which folder and model the running Pi process was started with, if any.
-  const running = useRef<{ folder: string; model: string } | null>(null);
+  const running = useRef<{ folder: string; model: string; settingsKey: string } | null>(null);
   const alive = useRef(true);
 
   const setBusy = useCallback(
@@ -78,7 +80,7 @@ export default function CodeView(props: Props) {
   }
 
   async function pickFolder() {
-    const picked = await open({ directory: true, title: "Pick the folder Pi may work in" });
+    const picked = await open({ directory: true, title: "Elige la carpeta en la que trabajará Pi" });
     if (typeof picked === "string") props.onFolder(picked);
   }
 
@@ -88,16 +90,22 @@ export default function CodeView(props: Props) {
     setBusy(true);
     try {
       const current = running.current;
-      if (!current || current.folder !== folder || current.model !== model) {
-        if (items.length > 0) {
+      if (
+        !current ||
+        current.folder !== folder ||
+        current.model !== model ||
+        current.settingsKey !== settingsKey
+      ) {
+        // La sesión de Pi se guarda por carpeta: al cambiar de carpeta empieza otra.
+        if (current && current.folder !== folder) {
           setItems((all) => [
             ...all.slice(0, -1),
-            { kind: "notice", text: "New Pi session. Earlier messages are not in its memory." },
+            { kind: "notice", text: "Pi ha cambiado de carpeta. Puede que no recuerde los mensajes anteriores." },
             all[all.length - 1],
           ]);
         }
-        await codeStart(folder, model, piPath, handle);
-        running.current = { folder, model };
+        await codeStart(folder, model, sessionId, handle);
+        running.current = { folder, model, settingsKey };
       }
       await codePrompt(message);
     } catch (error) {
@@ -117,10 +125,10 @@ export default function CodeView(props: Props) {
       <div className="messages">
         {items.length === 0 ? (
           <div className="empty">
-            <h1>What should Pi build?</h1>
+            <h1>¿Qué debe hacer Pi?</h1>
             <p>
-              Pi works in {folder ? <code title={folder}>{shortPath(folder)}</code> : "the folder you pick"}, on{" "}
-              {model || "a local model"}. It can read and edit files there and run commands.
+              Pi trabaja en {folder ? <code title={folder}>{shortPath(folder)}</code> : "la carpeta que elijas"}, con{" "}
+              {model || "un modelo local"}. Puede leer y editar ficheros y ejecutar comandos, también fuera de esa carpeta.
             </p>
             <div className="examples">
               {folder ? (
@@ -130,7 +138,7 @@ export default function CodeView(props: Props) {
                   </button>
                 ))
               ) : (
-                <button onClick={pickFolder}>Pick a folder to start</button>
+                <button onClick={pickFolder}>Elige una carpeta para empezar</button>
               )}
             </div>
           </div>
@@ -138,7 +146,7 @@ export default function CodeView(props: Props) {
           <div className="thread">
             {folder && (
               <div className="workspace" title={folder}>
-                Working in {shortPath(folder)}
+                Trabajando en {shortPath(folder)}
               </div>
             )}
             {items.map((item, i) => (
@@ -154,18 +162,18 @@ export default function CodeView(props: Props) {
         setText={setText}
         busy={busy}
         disabled={!folder || !model}
-        placeholder={folder ? "Tell Pi what to do" : "Pick a folder first"}
+        placeholder={folder ? "Dile a Pi qué hacer" : "Elige primero una carpeta"}
         onSend={send}
         onStop={stop}
         controls={
           <>
-            <button type="button" className="control pill" title={folder ?? "Pick a folder"} onClick={pickFolder} disabled={busy}>
+            <button type="button" className="control pill" title={folder ?? "Elegir carpeta"} onClick={pickFolder} disabled={busy}>
               <Folder />
-              <span className="control-label">{folderName ?? "Pick folder"}</span>
+              <span className="control-label">{folderName ?? "Elegir carpeta"}</span>
             </button>
             <Menu
-              title="Model"
-              label={model || "No model"}
+              title="Modelo"
+              label={model || "Sin modelo"}
               selected={model}
               onSelect={props.onModel}
               items={models.map((m) => ({
@@ -195,7 +203,7 @@ function CodeItemView({ item }: { item: CodeItem }) {
           {item.thinking && (
             <details className="thinking">
               <summary>
-                <span>Thinking</span>
+                <span>Razonamiento</span>
                 <ChevronRight />
               </summary>
               <pre>{item.thinking}</pre>
@@ -207,12 +215,12 @@ function CodeItemView({ item }: { item: CodeItem }) {
     case "tool": {
       const status =
         item.status === "running"
-          ? "running"
+          ? "en curso"
           : item.status === "error"
-            ? "failed"
+            ? "error"
             : item.durationMs !== undefined
               ? duration(item.durationMs)
-              : "done";
+              : "hecho";
       return (
         <details className="tool-card">
           <summary>
@@ -222,7 +230,7 @@ function CodeItemView({ item }: { item: CodeItem }) {
               {status}
             </span>
           </summary>
-          <pre>{item.output || "No output"}</pre>
+          <pre>{item.output || "Sin salida"}</pre>
         </details>
       );
     }

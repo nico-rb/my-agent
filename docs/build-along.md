@@ -153,3 +153,27 @@ pnpm tauri build
 ```
 
 **Check:** with no `settings.json` in the app data folder, both modes show this model.
+
+## Adaptación local: modo Code configurable
+
+**Resultado:** Ajustes controla el system prompt, las tools, el razonamiento, el contexto, las skills compartidas, los
+ficheros AGENTS.md/CLAUDE.md y la carpeta `.pi` del proyecto. Cada tarea conserva la memoria de Pi. La interfaz está
+en español.
+
+**Por qué:** el agente debe ser tuyo; Pi ya admite todo esto y la app no lo exponía.
+
+**Cómo:** `pi.rs` traduce los ajustes a opciones de Pi. "Abrir carpeta del agente" abre
+`%APPDATA%\com.datalumina.chat\pi`: `extensions/` (tools propias en TypeScript), `skills/`, `prompts/`, `mcp.json` y
+`SYSTEM.md`. Pi no pide confirmación y la carpeta elegida no limita a `bash`.
+
+**Comprobar:**
+
+```powershell
+pnpm typecheck
+pnpm build
+cd src-tauri; cargo clippy --locked -- -D warnings; cargo fmt --check
+```
+
+En Windows, Rust necesita Microsoft C++ Build Tools; usa PowerShell, porque Git Bash tiene otro `link.exe`.
+
+**Punto de control:** cierra la app, abre una tarea Code anterior y pregunta por algo que le dijiste: Pi lo recuerda.

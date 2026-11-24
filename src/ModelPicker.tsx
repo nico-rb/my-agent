@@ -12,8 +12,8 @@ type Props = {
 };
 
 function thinkLabel(value: Think) {
-  if (value === false) return "Off";
-  if (value === true) return "On";
+  if (value === false) return "No";
+  if (value === true) return "Sí";
   return value.charAt(0).toUpperCase() + value.slice(1);
 }
 
@@ -51,8 +51,8 @@ export default function ModelPicker({ models, model, think, onModel, onThink }: 
   return (
     <>
       <Menu
-        title="Model"
-        label={model || "No model"}
+        title="Modelo"
+        label={model || "Sin modelo"}
         selected={model}
         onSelect={onModel}
         items={models.map((m) => ({
@@ -65,19 +65,19 @@ export default function ModelPicker({ models, model, think, onModel, onThink }: 
         <button
           type="button"
           className={think ? "control pill on" : "control pill"}
-          title="Thinking"
+          title="Razonamiento"
           onClick={() => onThink(!think)}
         >
           <Bulb />
-          <span className="control-label">Thinking</span>
+          <span className="control-label">Razonamiento</span>
         </button>
       )}
       {think !== null && values.length > 1 && !isToggle && (
         <Menu
           pill
-          title="Thinking"
+          title="Razonamiento"
           icon={<Bulb />}
-          label={think === false ? "No thinking" : `Thinking: ${thinkLabel(think)}`}
+          label={think === false ? "Sin razonamiento" : `Razonamiento: ${thinkLabel(think)}`}
           selected={JSON.stringify(think)}
           onSelect={(value) => onThink(JSON.parse(value))}
           items={values.map((value) => ({ value: JSON.stringify(value), label: thinkLabel(value) }))}

@@ -63,11 +63,11 @@ export default function Composer({ text, setText, busy, disabled, placeholder, c
         <div className="composer-row">
           <div className="composer-controls">{controls}</div>
           {busy ? (
-            <button className="send stop" title="Stop (Esc)" onClick={onStop}>
+            <button className="send stop" title="Detener (Esc)" onClick={onStop}>
               <StopSquare />
             </button>
           ) : (
-            <button className="send" title="Send (Enter)" onClick={send} disabled={disabled || !text.trim()}>
+            <button className="send" title="Enviar (Intro)" onClick={send} disabled={disabled || !text.trim()}>
               <ArrowUp />
             </button>
           )}

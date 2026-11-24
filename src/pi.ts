@@ -24,15 +24,16 @@ export type PiEvent = {
 
 type Content = { content?: { type: string; text?: string }[] };
 
-export function codeStart(folder: string, model: string, piPath: string, onEvent: (event: PiEvent) => void) {
+export function codeStart(folder: string, model: string, sessionId: string, onEvent: (event: PiEvent) => void) {
   const channel = new Channel<PiEvent>();
   channel.onmessage = onEvent;
-  return invoke<void>("code_start", { folder, model, piPath, onEvent: channel });
+  return invoke<void>("code_start", { folder, model, sessionId, onEvent: channel });
 }
 
 export const codePrompt = (message: string) => invoke<void>("code_prompt", { message });
 export const codeAbort = () => invoke<void>("code_abort");
 export const codeStop = () => invoke<void>("code_stop");
+export const openAgentFolder = () => invoke<void>("open_agent_folder");
 
 function textOf(result: unknown) {
   const content = (result as Content | undefined)?.content ?? [];
@@ -88,14 +89,14 @@ export function applyPiEvent(items: CodeItem[], event: PiEvent): CodeItem[] {
     case "response":
       // Pi answers every command. A failed one carries an error message.
       if (event.success === false) {
-        return [...items, { kind: "notice", text: `Pi: ${String(event.error ?? "command failed")}` }];
+        return [...items, { kind: "notice", text: `Pi: ${String(event.error ?? "el comando ha fallado")}` }];
       }
       return items;
     case "agent_settled":
-      return event.aborted ? [...items, { kind: "notice", text: "Stopped." }] : items;
+      return event.aborted ? [...items, { kind: "notice", text: "Detenido." }] : items;
     case "exit": {
       const log = String(event.log ?? "").trim();
-      return [...items, { kind: "notice", text: log ? `Pi stopped.\n${log}` : "Pi stopped." }];
+      return [...items, { kind: "notice", text: log ? `Pi se ha detenido.\n${log}` : "Pi se ha detenido." }];
     }
     default:
       return items;

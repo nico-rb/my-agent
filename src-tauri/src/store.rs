@@ -76,7 +76,18 @@ pub fn save_conversation(app: AppHandle, conversation: Conversation) -> Result<(
 
 #[tauri::command]
 pub fn delete_conversation(app: AppHandle, id: String) -> Result<(), String> {
-    fs::remove_file(conversation_path(&app, &id)?).map_err(|e| e.to_string())
+    fs::remove_file(conversation_path(&app, &id)?).map_err(|e| e.to_string())?;
+    // La sesión de Pi guarda la misma conversación en `<fecha>_<id>.jsonl`: se borra con ella.
+    let sessions = data_dir(&app)?.join("pi").join("sessions");
+    let suffix = format!("_{id}.jsonl");
+    if let Ok(entries) = fs::read_dir(sessions) {
+        for entry in entries.flatten() {
+            if entry.file_name().to_string_lossy().ends_with(&suffix) {
+                fs::remove_file(entry.path()).map_err(|e| e.to_string())?;
+            }
+        }
+    }
+    Ok(())
 }
 
 fn conversations_dir(app: &AppHandle) -> Result<PathBuf, String> {
@@ -91,12 +102,13 @@ pub fn data_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(dir)
 }
 
+pub fn valid_id(id: &str) -> bool {
+    !id.is_empty() && id.len() <= 64 && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')
+}
+
 /// The id comes from the webview, so check it before it becomes part of a file path.
 fn conversation_path(app: &AppHandle, id: &str) -> Result<PathBuf, String> {
-    let valid = !id.is_empty()
-        && id.len() <= 64
-        && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-');
-    if !valid {
+    if !valid_id(id) {
         return Err(format!("Invalid conversation id: {id}"));
     }
     Ok(conversations_dir(app)?.join(format!("{id}.json")))
@@ -120,6 +132,21 @@ pub struct Settings {
     pub code_model: String,
     /// Empty means "find pi on the PATH".
     pub pi_path: String,
+    /// Modo Code: vacío conserva el system prompt de Pi (o el SYSTEM.md de la carpeta del agente).
+    pub code_system_prompt: String,
+    /// `true` sustituye el system prompt de Pi; `false` añade el texto al final.
+    pub code_replace_prompt: bool,
+    /// Lista separada por comas para `--tools`. Vacía: las de Pi más todas las de las extensiones.
+    pub code_tools: String,
+    pub code_thinking: String,
+    /// Contexto que Pi cree tener. Debe coincidir con `OLLAMA_CONTEXT_LENGTH`.
+    pub code_context: u64,
+    /// Cargar también la carpeta `.pi` del proyecto (ejecuta sus extensiones).
+    pub code_trust_project: bool,
+    /// Cargar las skills compartidas (`~/.agents/skills`), además de las del agente.
+    pub code_shared_skills: bool,
+    /// Cargar los AGENTS.md y CLAUDE.md de la carpeta y de sus carpetas superiores.
+    pub code_context_files: bool,
 }
 
 impl Default for Settings {
@@ -130,6 +157,14 @@ impl Default for Settings {
             temperature: None,
             code_model: "huihui_ai/qwen3.5-abliterated:4b".to_string(),
             pi_path: String::new(),
+            code_system_prompt: String::new(),
+            code_replace_prompt: true,
+            code_tools: String::new(),
+            code_thinking: "low".to_string(),
+            code_context: 32768,
+            code_trust_project: false,
+            code_shared_skills: false,
+            code_context_files: true,
         }
     }
 }

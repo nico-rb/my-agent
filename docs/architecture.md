@@ -50,7 +50,8 @@ Chat is a Tauri 2 app. Rust owns everything that touches the machine. React owns
 ## Data flow: one Code mode task
 
 1. React calls `code_start` with the folder and model. Rust writes Pi's `models.json` and starts
-   `pi --mode rpc --no-session --offline --provider ollama --model <model>` in that folder.
+   `pi --mode rpc --offline --session-id <id> --provider ollama --model <model>` in that folder, plus the flags from
+   Settings (see "Modo Code configurable" in `build-along.md`).
 2. React calls `code_prompt` with the instruction. Rust writes `{"type":"prompt","message":...}` to Pi's stdin.
 3. Pi prints JSON lines: text deltas, `tool_execution_start`, `tool_execution_end`, and `agent_settled` at the end.
 4. Stop writes `{"type":"abort"}`.
