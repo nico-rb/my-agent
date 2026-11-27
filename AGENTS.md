@@ -58,3 +58,17 @@ result, checkpoint.
 - Verify with `pnpm typecheck`, `pnpm build`, `cargo clippy`, `cargo fmt --check`, and a manual walkthrough of both
   modes in `pnpm tauri dev`.
 - One heavy job at a time on a laptop: one model loaded, one Rust build.
+
+## Agent skills
+
+### Issue tracker
+
+Issues and specs live as GitHub issues in `nico-rb/my-agent`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default triage roles, each label equal to its name. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context. See `docs/agents/domain.md`.
